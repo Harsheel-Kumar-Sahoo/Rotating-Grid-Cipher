@@ -6,7 +6,6 @@ key:[2,5,8,15], faulty:[1,2,5,8],
 hook:'Four windows. One secret message.',
 question:'Can four windows reveal all sixteen squares?',
 example:'MEETMEATTWELVEPM', done:'TMMVEEEWEPEATLMT', secret:'RGBESRYNIXOOUTXN',
-reflect:'How many different squares did one window visit? Would a different window visit those same four squares?',
 learn:[
 ['The paper key','A square key has four windows and a TOP tab. Lay it on a 4 × 4 grid. Keep the grid still.'],
 ['Quarter-turns','Start with TOP up. Turn clockwise by a quarter-turn (90°). Do this three times to use four positions.'],
@@ -31,6 +30,5 @@ puzzles:[
 ['Which order do anticlockwise turns give for the worked grid?',['MEET / VEPM / TWEL / MEAT','MEET / MEAT / TWEL / VEPM','VEPM / TWEL / MEAT / MEET'],'Groups 1 and 3 stay.','Groups 2 and 4 swap.'],
 ['TOP points right at the start. Which group do you read first?',['MEAT','MEET','TWEL'],'Right is one quarter-turn.','It is the usual second position.'],
 ['Which squares does the faulty key never show?',['The four corners','The four centre squares','The top row'],'Look at your crosses.','No window is on the corner path.'],
-['Which change repairs the faulty key?',['Cover row 1, column 2 and cut a corner','Cover row 2, column 2 and cut a corner','Cut a fifth window'],'Cover a window on a repeated path.','That leaves one window on each path.']],
-downloads:[['key','Cut-out key'],['message-grid','Message grid'],['faulty-key','Faulty key'],['tally-sheet','Tally sheet'],['no-scissors-diagrams','No-scissors diagrams']]
+['Which change repairs the faulty key?',['Cover row 1, column 2 and cut a corner','Cover row 2, column 2 and cut a corner','Cut a fifth window'],'Cover a window on a repeated path.','That leaves one window on each path.']]
 };

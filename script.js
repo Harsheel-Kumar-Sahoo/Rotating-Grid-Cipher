@@ -1,7 +1,7 @@
 // Logic only. Text lives in content.js.
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const el=(html,p)=>{const d=document.createElement('div');d.innerHTML=html;p&&p.append(d);return d};
-let save={done:{},quiz:{},text:{}};
+let save={done:{},text:{}};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem('cipher')))}catch(e){}
 const store=()=>{try{localStorage.setItem('cipher',JSON.stringify(save))}catch(e){}};
 
@@ -105,50 +105,49 @@ function designer(root,init,onOk,live,onChange){
     const i=count().indexOf(0);say(i<0?'Every square is seen.':`${where(i)} is never seen. Move a repeated window onto its path.`)}};
 }
 
-// Try It Lab: build or repair a key live, then use it for messages.
+// Try It Lab: build a key, write, place the letters, share a link.
 function lab(m){
-  el('<p><b>1.</b> Make a key that sees every square once. <b>2.</b> Use it to hide a message, then read it back.</p>',m);
-  const p=panel('Live key puzzle',m),g=panel('Hide, swap and read',m),good=save.text.key||C.key;
-  p.innerHTML=`<button class="btn" data-a="empty">Build from empty</button><button class="btn" data-a="fix">Fix a broken key</button><button class="btn" data-a="hint">Hint</button><button class="btn" data-a="spin" aria-pressed="false">Spin my key</button><p class="note clock"></p><div></div><div></div>`;
-  const [area,spinner]=$$(':scope>div',p),clock=$('.clock',p);
-  let now=[...good],moves=0,secs=0,timer=null,spinning=false,playing=false;
-  const time=()=>clock.textContent=playing?`Time: ${secs} s · Moves: ${moves}`:'Choose a puzzle, or change the key.';
-  const stop=()=>{clearInterval(timer);timer=null};
-  const spin=()=>spinner.innerHTML=spinning?`<div class="play">${board([],now,'spin')}</div>`:'';
-  const d=designer(area,now,k=>{
-    stop();save.text.key=k;store();hide(g,k);
-    if(playing){clock.textContent=`Solved in ${moves} moves and ${secs} seconds. Your key is ready below.`;playing=false}
-  },true,k=>{
-    now=k;spin();moves++;
-    if(playing&&!timer)timer=setInterval(()=>{if(!clock.isConnected)return stop();secs++;time()},1000);
-    if(playing)time();
-  });
-  // Start a new timed puzzle.
-  const start=k=>{stop();moves=secs=0;playing=true;now=[...k];d.set(k);spin();time()};
-  const rnd=n=>Math.random()*n|0;
-  $$('[data-a]',p).forEach(b=>b.onclick=()=>{const a=b.dataset.a;
-    if(a==='empty')start([]);
-    if(a==='fix'){const k=C.key.map(i=>rot(i,rnd(4)));k[0]=rot(k[1],1+rnd(3));start(k)}
-    if(a==='hint')d.hint();
-    if(a==='spin'){spinning=!spinning;b.setAttribute('aria-pressed',spinning);spin()}});
-  time();hide(g,good);
-  const r=panel('Think about it',m);r.innerHTML=`<label>${C.reflect}<textarea rows="3"></textarea></label>`;
-  const t=$('textarea',r);t.value=save.text.reflect||'';t.oninput=()=>{save.text.reflect=t.value;store()};
+  const k=panel('1. Build your key',m),w=panel('2. Write your message',m),g=panel('3. Place the letters',m),o=panel('4. Share it',m);
+  const later=()=>{[w,g,o].forEach(x=>x.parentNode.hidden=true);g.innerHTML=o.innerHTML=''};
+  k.innerHTML='<p>Cut 4 windows so that all 16 squares are seen once.</p><div></div><button class="btn">Clear key</button>';
+  let key;later();
+  const d=designer($('div',k),[],good=>{key=good;save.text.key=good;store();w.parentNode.hidden=false},true,()=>later());
+  $(':scope>.btn',k).onclick=()=>{d.set([]);later()};
+  w.innerHTML='<label>Up to 16 letters<br><input maxlength="40"></label> <button class="btn alt">Use this message</button><p class="note" aria-live="polite"></p>';
+  const inp=$('input',w),note=$('.note',w);inp.value=save.text.message||'';
+  inp.oninput=()=>{g.parentNode.hidden=o.parentNode.hidden=true;const t=clean(inp.value);note.textContent=t?`${t.length} of 16 letters`:''};
+  $('button',w).onclick=()=>{
+    const t=clean(inp.value);if(!t){note.textContent='Type at least one letter.';return}
+    save.text.message=inp.value;store();const full=t.padEnd(16,'X');
+    note.textContent=`Prepared: ${full.match(/.{4}/g).join(' / ')}`;
+    g.parentNode.hidden=false;o.parentNode.hidden=true;
+    run(g,[...key],placing(key,full),[],grid=>share(o,key,grid.join('')));
+    g.parentNode.scrollIntoView({behavior:'smooth'});
+  };
+  if(save.text.key)d.set(save.text.key);
 }
 
-// A message box that starts the hiding game, then offers decoding.
-function hide(root,key){
-  root.innerHTML=`<label>Your message (up to 16 letters)<br><input maxlength="40"></label> <button class="btn alt">Start</button><div></div><p class="note"></p><div></div>`;
-  const [a,b]=$$(':scope>div',root),inp=$('input',root);inp.value=save.text.message||'';
-  inp.oninput=()=>{const t=clean(inp.value);$('.note',root).textContent=t?`${t.length} of 16 letters: ${t.padEnd(16,'X').match(/.{4}/g).join(' / ')}`:'';a.innerHTML=b.innerHTML=''};
-  $(':scope>.btn',root).onclick=()=>{
-    const m=clean(inp.value);if(!m){$('.note',root).textContent='Type at least one letter.';return}
-    save.text.message=inp.value;store();b.innerHTML='';const full=m.padEnd(16,'X');
-    $('.note',root).textContent=`Prepared: ${full.match(/.{4}/g).join(' / ')}. Padding Xs: ${16-m.length}.`;
-    run(a,key,placing(key,full),[],grid=>{
-      b.innerHTML='<button class="btn alt">Swap and read it back</button>';
-      $('button',b).onclick=()=>run(b,key,[...grid].map((l,c)=>({l,c,t:null})).concat(reading(key,[0,1,2,3])))});
-  };
+function share(root,key,code){
+  const url=`${location.href.split('#')[0]}#s=${key.join('.')}.${code}`;
+  root.parentNode.hidden=false;
+  root.innerHTML=`<p>Your hidden message: <b>${code.match(/.{4}/g).join(' ')}</b></p><p>The link carries this and your key.</p><input readonly aria-label="Share link"> <button class="btn alt">Copy link</button><p class="msg" aria-live="polite">Send it to a friend.</p>`;
+  const i=$('input',root);i.value=url;
+  $('button',root).onclick=async()=>{let ok=true;
+    try{await navigator.clipboard.writeText(url)}catch(e){i.select();ok=document.execCommand('copy')}
+    $('.msg',root).textContent=ok?'Link copied.':'Select the link and copy it.'};
+}
+
+// A shared link opens here: #s=key.key.key.key.LETTERS
+function received(){
+  const h=location.hash.match(/^#s=(\d+)\.(\d+)\.(\d+)\.(\d+)\.([A-Z]{16})$/);if(!h)return false;
+  const key=h.slice(1,5).map(Number);
+  if(key.some(i=>i>15)||new Set([0,1,2,3].flatMap(t=>windows(key,t))).size!==16)return false;
+  show(2);const m=$('#main');m.innerHTML='<h2>A secret message for you</h2>';
+  const p=panel('Read it with the key',m);
+  run(p,key,reading(key,[0,1,2,3]),[...h[5]]);
+  const b=el('<button class="btn">Make your own</button>',m).firstChild;
+  b.onclick=()=>{history.replaceState(null,'',location.pathname+location.search);show(2,true)};
+  return true;
 }
 
 const finish=n=>{save.done[n]=true;store();const s=$(`#m${n}`);if(s)s.textContent='✓ Done'};
@@ -185,14 +184,13 @@ function mission(n,root){
 }
 
 function quiz(root){
-  root.innerHTML='<p class="note" id="score" aria-live="polite"></p><button class="btn">Try all again</button>';
-  const score=()=>$('#score',root).textContent=`Right first time: ${Object.values(save.quiz).filter(Boolean).length} of 10`;
+  root.innerHTML='<button class="btn">Try all again</button>';
   C.puzzles.forEach(([q,opts,hint,why],n)=>{
-    const d=el(`<h3>${n+1}. ${q}</h3>${[...opts].sort(()=>Math.random()-.5).map(o=>`<button class="btn">${o}</button>`).join('')}<button class="btn">Hint</button><p class="msg" aria-live="polite">${n in save.quiz?'Answered before. You can try again.':'Choose one.'}</p>`,root);d.className='panel';
+    const d=el(`<h3>${n+1}. ${q}</h3>${[...opts].sort(()=>Math.random()-.5).map(o=>`<button class="btn">${o}</button>`).join('')}<button class="btn">Hint</button><p class="msg" aria-live="polite">Choose one.</p>`,root);d.className='panel';
     $$('button',d).forEach(b=>b.onclick=()=>{const m=$('.msg',d);if(b.textContent==='Hint')return m.textContent=hint;
-      const ok=b.textContent===opts[0];if(!(n in save.quiz)){save.quiz[n]=ok;store();score()}
+      const ok=b.textContent===opts[0];
       m.textContent=ok?'✓ Correct. '+why:'✕ Not yet. Use the hint and try again.'})});
-  $('button',root).onclick=()=>{save.quiz={};store();quiz(root)};score();
+  $('button',root).onclick=()=>quiz(root);
 }
 
 const panel=(title,p)=>{const d=el(`<h3>${title}</h3><div></div>`,p);d.className='panel';return d.lastChild};
@@ -205,10 +203,12 @@ function show(n,focus){
   if(n===2)lab(m);
   if(n===3)C.missions.forEach(([t,x],i)=>{const d=panel(`${i+1}. ${t} <span id="m${i}">${save.done[i]?'✓ Done':''}</span>`,m);d.innerHTML=`<p>${x}</p><button class="btn alt">Play</button><div></div>`;$('.btn',d).onclick=()=>mission(i,d.lastChild)});
   if(n===4)quiz(el('',m));
-  if(n===5)el(`<p>Print at 100% (actual size) on separate A4 sheets.</p>${C.downloads.map(([f,t])=>`<a class="btn" href="downloads/${f}.pdf" download>Download: ${t}</a>`).join('')}`,m);
+  if(n===5)el('<p>One PDF with all five sheets. Print at 100% (actual size) on A4.</p><a class="btn alt" href="downloads/activity-kit.pdf" download>Download activity kit</a>',m);
   if(focus){scrollTo(0,0);$('h2',m).focus()}
 }
 C.pages.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p;b.onclick=()=>show(i,true);$('#nav').append(b)});
 $('.brand').onclick=()=>show(0,true);
 $('#menu').onclick=e=>e.target.setAttribute('aria-expanded',$('#nav').classList.toggle('open'));
-$('#foot').textContent=C.credit;show(0);
+$('#foot').textContent=C.credit;
+window.onhashchange=received;
+if(!received())show(0);
